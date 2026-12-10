@@ -1,12 +1,11 @@
 """
 schema.py — The Chunk contract.
 
-WHY THIS EXISTS (interview answer):
+WHY THIS EXISTS :
   In a multi-file RAG pipeline, chunk.py produces chunks, embed.py consumes
   them, retrieve.py filters them, generate.py cites them. If each file has
   its own ad-hoc dict structure, one rename causes silent bugs everywhere.
   A single dataclass forces every module to speak the same language.
-  This is the "schema-first" pattern used in production ML pipelines.
 """
 
 from dataclasses import dataclass, field

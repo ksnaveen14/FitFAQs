@@ -15,7 +15,7 @@ import shutil
 import json
 import streamlit as st
 
-from config import DATA_RAW, LOG_DIR, FALLBACK_MESSAGE
+from config import DATA_RAW, LOG_DIR, FALLBACK_MESSAGE, RAGAS_RESULTS_FILE
 from ingest import load_documents
 from chunk import chunk_documents, save_chunks
 from embed import build_and_save_index
@@ -87,7 +87,7 @@ with st.sidebar:
 
     # RAGAS scores
     st.subheader("📊 Eval Scores")
-    ragas_file = LOG_DIR / "ragas_results.json"
+    ragas_file = RAGAS_RESULTS_FILE
     if ragas_file.exists():
         with open(ragas_file) as f:
             results = json.load(f)

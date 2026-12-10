@@ -32,7 +32,7 @@ METADATA_FILE = INDEX_DIR / "faiss_metadata.json"
 def get_encoder() -> SentenceTransformer:
     """Load (and cache) the sentence transformer model."""
     log.info(f"Loading embedding model: {EMBED_MODEL}")
-    return SentenceTransformer(EMBED_MODEL)
+    return SentenceTransformer(EMBED_MODEL, cache_folder="./model_cache")
 
 
 def encode_chunks(

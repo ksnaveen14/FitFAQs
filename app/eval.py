@@ -75,6 +75,7 @@ def build_eval_dataset(
     """
     client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
     import random
+    random.seed(42)
     sampled = random.sample(chunks, min(sample_size, len(chunks)))
 
     rows = []

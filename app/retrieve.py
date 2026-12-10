@@ -19,7 +19,7 @@ from sentence_transformers import SentenceTransformer
 
 from config import (
     TOP_K_DENSE, TOP_K_SPARSE, TOP_K_FINAL, RRF_K,
-    RANK_QUALITY_THRESHOLD, EMBED_MODEL
+    RANK_QUALITY_THRESHOLD, EMBED_MODEL, EMBED_QUERY_PREFIX
 )
 from schema import Chunk
 from embed import load_index, get_encoder
@@ -60,7 +60,7 @@ def dense_search(
     Score = cosine similarity (0-1 range since embeddings are normalised).
     """
     query_vec = encoder.encode(
-        [query],
+        [EMBED_QUERY_PREFIX + query],
         convert_to_numpy=True,
         normalize_embeddings=True,
     ).astype(np.float32)

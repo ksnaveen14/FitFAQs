@@ -1,7 +1,5 @@
 """
 config.py — Single source of truth.
-Every other module imports from here. Change once, affects all.
-This is how you defend against drift in interviews.
 """
 
 import os
@@ -18,14 +16,14 @@ for _dir in [DATA_RAW, DATA_CHUNKS, INDEX_DIR, LOG_DIR]:
     _dir.mkdir(parents=True, exist_ok=True)
 
 # ── Chunking ───────────────────────────────────────────────────────────────
-CHUNK_SIZE    = 512   # tokens / words. Interview: "why 512?" → fits 1 idea,
-                      # avoids crossing context boundaries, standard in RAG lit.
+CHUNK_SIZE    = 300   # tokens / words.  "why 512?" -> fits 1 idea,
+                      # avoids crossing context boundaries,as per standard in RAG lit.
 CHUNK_OVERLAP = 50    # overlap so sentences at boundaries aren't orphaned
 
 # ── Embedding ─────────────────────────────────────────────────────────────
-EMBED_MODEL = "all-MiniLM-L6-v2"   # fast, 384-dim, good retrieval baseline
+EMBED_MODEL = "BAAI/bge-small-en-v1.5"  # fast, 384-dim, good retrieval baseline
 EMBED_DIM   = 384
-
+EMBED_QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 # ── Retrieval ─────────────────────────────────────────────────────────────
 TOP_K_DENSE  = 5    # FAISS returns top-5 dense hits
 TOP_K_SPARSE = 5    # BM25 returns top-5 sparse hits
@@ -33,12 +31,12 @@ TOP_K_FINAL  = 5    # after RRF fusion, keep top-5 for LLM context
 RRF_K        = 60   # Reciprocal Rank Fusion constant (standard = 60)
 
 # ── LLM ───────────────────────────────────────────────────────────────────
-OPENAI_MODEL      = "gpt-3.5-turbo"
+OPENAI_MODEL      = "gpt-4.1-mini"
 OPENAI_MAX_TOKENS = 512
-OPENAI_TEMPERATURE = 0.2   # low = factual, deterministic. Interview: explain tradeoff.
+OPENAI_TEMPERATURE = 0.2   # low = factual, deterministic.
 
 # ── RAGAS Eval ────────────────────────────────────────────────────────────
-RAGAS_SAMPLE_SIZE = 10   # number of Q&A pairs to auto-generate for eval
+RAGAS_SAMPLE_SIZE = 30   # number of Q&A pairs to auto-generate for eval
 
 # ── Fallback ──────────────────────────────────────────────────────────────
 FALLBACK_MESSAGE = (
