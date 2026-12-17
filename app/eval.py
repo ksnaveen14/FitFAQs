@@ -21,14 +21,15 @@ from typing import List
 from openai import OpenAI
 from datasets import Dataset
 
-from config import RAGAS_SAMPLE_SIZE, TOP_K_FINAL, LOG_DIR, OPENAI_MODEL
+from config import RAGAS_SAMPLE_SIZE, TOP_K_FINAL, LOG_DIR, OPENAI_MODEL, RAGAS_RESULTS_FILE
 from schema import Chunk
 from chunk import load_chunks
 from retrieve import Retriever
 from pipeline import run_query
+from generate import is_refusal
 
 log = logging.getLogger(__name__)
-EVAL_RESULTS_FILE = LOG_DIR / "ragas_results.json"
+# EVAL_RESULTS_FILE = LOG_DIR / "ragas_results.json"
 
 
 # -- Step 1: Synthetic Q&A generation ----------------------------------
@@ -62,7 +63,7 @@ def build_eval_dataset(
     chunks: List[Chunk],
     retriever: Retriever,
     sample_size: int = RAGAS_SAMPLE_SIZE,
-) -> list[dict]:
+) -> tuple[list[dict], dict]:
     """
     Build a RAGAS-compatible dataset by:
       1. Sampling chunks
@@ -78,12 +79,15 @@ def build_eval_dataset(
     random.seed(42)
     sampled = random.sample(chunks, min(sample_size, len(chunks)))
 
+    stats = {"sampled": len(sampled), "qgen_failed": 0,
+             "fallback": 0, "prompt_refusal": 0, "answered": 0}
     rows = []
     for i, chunk in enumerate(sampled):
         log.info(f"Generating eval pair {i+1}/{len(sampled)}…")
 
         question = generate_question_from_chunk(chunk, client)
         if not question:
+            stats["qgen_failed"] += 1
             continue
 
         result = run_query(retriever, question)
@@ -91,7 +95,13 @@ def build_eval_dataset(
         response  = result.response
     
         if response.used_fallback:
+            stats["fallback"] += 1
             log.info(f"  Skipping (fallback triggered) — q: {question[:50]}")
+            continue
+
+        if is_refusal(response.answer):
+            stats["prompt_refusal"] += 1
+            log.info(f"  Skipping (prompt refusal) - q: {question[:50]}")
             continue
 
         rows.append({
@@ -100,9 +110,9 @@ def build_eval_dataset(
             "contexts"    : [c.text for c in retrieved],
             "ground_truth": chunk.text,   # the chunk the question was generated from
         })
-
-    log.info(f"Eval dataset built: {len(rows)} valid pairs")
-    return rows
+    stats["answered"] = len(rows)
+    log.info(f"Eval dataset built: {len(rows)} valid pairs : {stats}")
+    return rows, stats
 
 
 # -- Step 2: RAGAS evaluation ---------------------------------------------
@@ -164,18 +174,19 @@ def run_ragas_eval(rows: list[dict]) -> dict:
 
 # -- Step 3: Save + report -----------------------------------------------
 
-def save_results(result: dict, rows: list[dict]) -> None:
+def save_results(result: dict, rows: list[dict], stats: dict) -> None:
 
     output = {
         "summary": result["summary"],
         "per_row": result["per_row"],
         "num_pairs": len(rows),
         "sample_pairs": rows[:3],  # save first 3 for inspection
+        "stats": stats,
     }
     LOG_DIR.mkdir(parents=True, exist_ok=True)
-    with open(EVAL_RESULTS_FILE, "w") as f:
+    with open(RAGAS_RESULTS_FILE, "w") as f:
         json.dump(output, f, indent=2)
-    log.info(f"Results saved → {EVAL_RESULTS_FILE}")
+    log.info(f"Results saved → {RAGAS_RESULTS_FILE}")
 
 
 def print_report(result: dict) -> None:
@@ -200,7 +211,8 @@ if __name__ == "__main__":
     chunks    = load_chunks()
     retriever = Retriever()
 
-    rows   = build_eval_dataset(chunks, retriever)
+    rows, stats   = build_eval_dataset(chunks, retriever)
     result = run_ragas_eval(rows)
-    save_results(result, rows)
+    save_results(result, rows, stats)
     print_report(result)
+    print(f"\nAnswered {stats['answered']} of {stats['sampled']} | {stats}")

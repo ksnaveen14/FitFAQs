@@ -18,8 +18,7 @@ from rank_bm25 import BM25Okapi
 from sentence_transformers import SentenceTransformer
 
 from config import (
-    TOP_K_DENSE, TOP_K_SPARSE, TOP_K_FINAL, RRF_K,
-    RANK_QUALITY_THRESHOLD, EMBED_MODEL, EMBED_QUERY_PREFIX
+    MIN_DENSE_COSINE, TOP_K_DENSE, TOP_K_SPARSE, TOP_K_FINAL, RRF_K, EMBED_MODEL, EMBED_QUERY_PREFIX
 )
 from schema import Chunk
 from embed import load_index, get_encoder
@@ -143,7 +142,7 @@ def retrieve(
 
     Returns:
         List[Chunk] with .score set to RRF score, sorted desc.
-        Returns [] if best score < RANK_QUALITY_THRESHOLD (triggers fallback).
+        Returns [] if best dense cosine < MIN_DENSE_COSINE (triggers fallback).
     """
     dense_res  = dense_search(query, encoder, faiss_index, chunks)
     sparse_res = sparse_search(query, bm25)
@@ -156,24 +155,15 @@ def retrieve(
     if not fused:
         log.warning("No retrieval results found.")
         return []
+    if MIN_DENSE_COSINE is not None and (not dense_res or dense_res[0][1] < MIN_DENSE_COSINE):
+        log.info(
+            f"Gate: best dense cosine "
+            f"{dense_res[0][1] if dense_res else 0.0:.3f} < {MIN_DENSE_COSINE} -> fallback"
+        )
+        return []
 
-    top_doc_id = fused[0][0]
-    dense_ranks = { idx: rank for rank, (idx, _) in enumerate(dense_res, start=1) }
-    sparse_ranks = { idx: rank for rank, (idx, _) in enumerate(sparse_res, start=1) }
+    # Rank-based gate removed: falsely refused a relevant query (see README).
 
-    best_dense_rank = dense_ranks.get(top_doc_id, float('inf'))
-    best_sparse_rank = sparse_ranks.get(top_doc_id, float('inf'))
-    best_individual_rank = min(best_dense_rank, best_sparse_rank)
-
-    #FallBack gating: if top fused doc is not in top-3 of either retriever, trigger fallback
-    if best_individual_rank > RANK_QUALITY_THRESHOLD:
-            log.warning(
-                f"Top fused doc {top_doc_id} only reached rank {best_individual_rank} "
-                f"in its best retriever (threshold: top-{RANK_QUALITY_THRESHOLD}). "
-                "Triggering fallback."
-            )
-            return []
-    
     # Build output: attach scores and return Chunk objects
     dense_score_lookup = dict(dense_res)  # chunk_idx -> cosine similarity, O(1) lookup
     result_chunks: List[Chunk] = []

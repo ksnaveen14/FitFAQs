@@ -1,5 +1,6 @@
 """
 pipeline.py — single entry point for retrieve -> generate, with timing.
+app.py and eval.py both call run_query(), which returns a PipelineResult with the response, cited chunks, and timing info.
 """
 import time
 from dataclasses import dataclass

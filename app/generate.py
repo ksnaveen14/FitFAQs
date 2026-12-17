@@ -17,7 +17,8 @@ from typing import List, Optional
 from openai import OpenAI
 
 from config import (
-    OPENAI_MODEL, OPENAI_MAX_TOKENS, OPENAI_TEMPERATURE, FALLBACK_MESSAGE
+    OPENAI_MODEL, OPENAI_MAX_TOKENS, OPENAI_TEMPERATURE, FALLBACK_MESSAGE,
+    REFUSAL_MARKERS,
 )
 from schema import Chunk
 
@@ -58,8 +59,10 @@ STRICT RULES:
 3. Do not make up statistics, dosages, or recommendations not present in context.
 4. Cite sources inline using [Source: filename] format, or [Source: filename, Page N]
    when the source has page numbers (page-based sources only - not every document has pages).
-5. Be concise and practical. Bullet points are welcome for lists."""
-
+5. Be concise and practical. Bullet points are welcome for lists.
+6. If the question involves a medical condition, pregnancy, medication, or injury,
+   give no numbers or advice. Reply only: "I can't advise on medical conditions.
+   Please consult a qualified healthcare professional." """
 
 def build_user_prompt(query: str, chunks: List[Chunk]) -> str:
     """
@@ -128,6 +131,10 @@ def build_citations(chunks: List[Chunk]) -> List[Citation]:
         for c in chunks
     ]
 
+def is_refusal(answer: str) -> bool:
+    """True if the answer is one of our refusal sentences (curly apostrophes normalised)."""
+    a = answer.lower().replace("\u2019", "'")
+    return any(m in a for m in REFUSAL_MARKERS)
 
 # -- Main generation function -----------------------------------------------
 
