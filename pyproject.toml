@@ -1,0 +1,42 @@
+[project]
+name = "fitness-nutrition-rag"
+version = "0.1.0"
+description = "RAG application for fitness and nutrition"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "openai==1.51.2",
+    "faiss-cpu==1.9.0",
+    "sentence-transformers==3.1.1",
+    "rank-bm25==0.2.2",
+    "huggingface_hub==0.36.2",
+
+    # Evaluation
+    "ragas==0.2.15",
+    "langchain==0.2.17",
+    "langchain-core==0.2.43",
+    "langchain-community==0.2.19",
+    "langchain-openai==0.1.25",
+
+    "datasets==2.21.0",
+    "pypdf==5.0.1",
+    "pymupdf==2.2",
+    "pymupdf-layout==2.2",
+    "pymupdf4llm==2.2",
+    "streamlit==1.39.0",
+    "numpy==1.26.4",
+    "httpx==0.27.2",
+    "pytest>=9.1.1",
+]
+#[tool.pytest.ini_options]
+#pythonpath = ["app"]
+
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+package-dir = {"" = "app"}
+py-modules = [
+    "chunking", "config", "deploy_assets", "embed", "eval",
+    "generate", "ingest", "pipeline", "retrieve", "schema",
+]
