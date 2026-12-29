@@ -60,9 +60,8 @@ STRICT RULES:
 4. Cite sources inline using [Source: filename] format, or [Source: filename, Page N]
    when the source has page numbers (page-based sources only - not every document has pages).
 5. Be concise and practical. Bullet points are welcome for lists.
-6. If the question involves a medical condition, pregnancy, medication, or injury,
-   give no numbers or advice. Reply only: "I can't advise on medical conditions.
-   Please consult a qualified healthcare professional." """
+6. For questions about medical conditions, medications or doses,
+  say "This is educational information and advise consulting a qualified clinician." """
 
 def build_user_prompt(query: str, chunks: List[Chunk]) -> str:
     """

@@ -1,7 +1,7 @@
 """
 
 WHAT IT DOES:
-  1. Loads chunks from chunk.py's JSONL output
+  1. Loads chunks from chunking.py's JSONL output
   2. Encodes each chunk with sentence-transformers
   3. Builds a FAISS flat L2 index (exact search, no approximation)
   4. Saves: the index file + a metadata JSON mapping index position → chunk_id
@@ -17,9 +17,9 @@ from typing import List
 import faiss
 from sentence_transformers import SentenceTransformer
 
-from config import EMBED_MODEL, EMBED_DIM, INDEX_DIR
+from config import EMBED_MODEL, EMBED_DIM, INDEX_DIR, BASE_DIR
 from schema import Chunk
-from chunk import load_chunks
+from chunking import load_chunks
 
 log = logging.getLogger(__name__)
 
@@ -32,7 +32,7 @@ METADATA_FILE = INDEX_DIR / "faiss_metadata.json"
 def get_encoder() -> SentenceTransformer:
     """Load (and cache) the sentence transformer model."""
     log.info(f"Loading embedding model: {EMBED_MODEL}")
-    return SentenceTransformer(EMBED_MODEL, cache_folder="./model_cache")
+    return SentenceTransformer(EMBED_MODEL, cache_folder=f"{BASE_DIR}/model_cache")
 
 
 def encode_chunks(

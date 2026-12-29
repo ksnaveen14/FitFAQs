@@ -17,10 +17,13 @@ import streamlit as st
 
 from config import DATA_RAW, LOG_DIR, FALLBACK_MESSAGE, RAGAS_RESULTS_FILE
 from ingest import load_documents
-from chunk import chunk_documents, save_chunks
+from chunking import chunk_documents, save_chunks
 from embed import build_and_save_index
 from retrieve import Retriever
 from pipeline import run_query
+
+from deploy_assets import ensure_index
+IS_DEPLOYED = os.environ.get("FITRAG_DEPLOYED") == "1"
 
 # ── Page config ────────────────────────────────────────────────────────────
 st.set_page_config(
@@ -54,34 +57,37 @@ with st.sidebar:
     st.title("⚙️ Settings")
     st.markdown("---")
 
-    # Document upload
-    st.subheader("📄 Upload Documents")
-    uploaded_files = st.file_uploader(
-        "Upload fitness/nutrition docs (.txt or .pdf)",
-        type=["txt", "pdf"],
-        accept_multiple_files=True,
-    )
+    if not IS_DEPLOYED:
+        # Document upload
+        st.subheader("📄 Upload Documents")
+        uploaded_files = st.file_uploader(
+            "Upload fitness/nutrition docs (.txt or .pdf)",
+            type=["txt", "pdf"],
+            accept_multiple_files=True,
+        )
 
-    if uploaded_files:
-        for f in uploaded_files:
-            dest = DATA_RAW / f.name
-            dest.write_bytes(f.read())
-        st.success(f"Uploaded {len(uploaded_files)} file(s) to data/raw/")
+        if uploaded_files:
+            for f in uploaded_files:
+                dest = DATA_RAW / f.name
+                dest.write_bytes(f.read())
+            st.success(f"Uploaded {len(uploaded_files)} file(s) to data/raw/")
 
-    # Rebuild index
-    if st.button("🔄 Rebuild Index", help="Re-ingest, chunk, embed, and index all documents"):
-        with st.spinner("Rebuilding index… this may take a minute."):
-            try:
-                pages  = load_documents()
-                chunks = chunk_documents(pages)
-                save_chunks(chunks)
-                build_and_save_index()
-                # Clear the cached retriever so it reloads fresh
-                st.cache_resource.clear()
-                st.session_state.retriever = None
-                st.success("✓ Index rebuilt successfully!")
-            except Exception as e:
-                st.error(f"Index rebuild failed: {e}")
+        # Rebuild index
+        if st.button("🔄 Rebuild Index", help="Re-ingest, chunk, embed, and index all documents"):
+            with st.spinner("Rebuilding index… this may take a minute."):
+                try:
+                    pages  = load_documents()
+                    chunks = chunk_documents(pages)
+                    save_chunks(chunks)
+                    build_and_save_index()
+                    # Clear the cached retriever so it reloads fresh
+                    st.cache_resource.clear()
+                    st.session_state.retriever = None
+                    st.success("✓ Index rebuilt successfully!")
+                except Exception as e:
+                    st.error(f"Index rebuild failed: {e}")
+    else:
+        st.caption("Corpus is fixed: 15 official guideline PDFs.")
 
     st.markdown("---")
 
@@ -110,6 +116,10 @@ st.caption(
     "Answers are grounded in uploaded documents with source citations."
 )
 
+if IS_DEPLOYED:
+    with st.spinner("First start: downloading index…"):
+        ensure_index()
+    
 # Load retriever (from cache or fresh)
 try:
     retriever = get_retriever()

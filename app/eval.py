@@ -23,7 +23,7 @@ from datasets import Dataset
 
 from config import RAGAS_SAMPLE_SIZE, TOP_K_FINAL, LOG_DIR, OPENAI_MODEL, RAGAS_RESULTS_FILE
 from schema import Chunk
-from chunk import load_chunks
+from chunking import load_chunks
 from retrieve import Retriever
 from pipeline import run_query
 from generate import is_refusal
@@ -77,10 +77,13 @@ def build_eval_dataset(
     client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
     import random
     random.seed(42)
-    sampled = random.sample(chunks, min(sample_size, len(chunks)))
+    eligible = [ c for c in chunks
+                if c.token_count >= 100 and c.text.lower().count("doi") < 3 ]
+    sampled = random.sample(eligible, min(sample_size, len(eligible)))
 
     stats = {"sampled": len(sampled), "qgen_failed": 0,
-             "fallback": 0, "prompt_refusal": 0, "answered": 0}
+             "fallback": 0, "prompt_refusal": 0, "answered": 0,
+             "skipped": []}
     rows = []
     for i, chunk in enumerate(sampled):
         log.info(f"Generating eval pair {i+1}/{len(sampled)}…")
@@ -88,6 +91,8 @@ def build_eval_dataset(
         question = generate_question_from_chunk(chunk, client)
         if not question:
             stats["qgen_failed"] += 1
+            stats["skipped"].append({"q": chunk.text[:80], "type": "qgen_failed"})
+            log.info(f"  Skipping (Q-gen failed) — chunk_id: {chunk.chunk_id}")
             continue
 
         result = run_query(retriever, question)
@@ -96,11 +101,13 @@ def build_eval_dataset(
     
         if response.used_fallback:
             stats["fallback"] += 1
+            stats["skipped"].append({"q": question, "type": "fallback"})
             log.info(f"  Skipping (fallback triggered) — q: {question[:50]}")
             continue
 
         if is_refusal(response.answer):
             stats["prompt_refusal"] += 1
+            stats["skipped"].append({"q": question, "type": "prompt_refusal"})
             log.info(f"  Skipping (prompt refusal) - q: {question[:50]}")
             continue
 
@@ -208,6 +215,8 @@ def print_report(result: dict) -> None:
 
 # -- CLI entry point -----------------------------------------------------
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s | %(message)s")
+    
     chunks    = load_chunks()
     retriever = Retriever()
 

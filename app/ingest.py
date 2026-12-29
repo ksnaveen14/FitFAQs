@@ -87,19 +87,38 @@ def _load_txt(path: Path) -> Generator[tuple[str, int, str], None, None]:
 
 
 def _load_pdf(path: Path) -> Generator[tuple[str, int, str], None, None]:
-    """Yield (filename, page_number, page_text) for each page of a .pdf."""
+    """Yield (filename, page_number, markdown) per page. Falls back to pypdf."""
     try:
-        import pypdf 
+        import pymupdf4llm
+        pages = pymupdf4llm.to_markdown(str(path), page_chunks=True)
+        rows = [
+            (path.name, p["metadata"]["page_number"], p["text"].strip())
+            for p in pages
+        ]
+        yield from (r for r in rows if r[2])
+        return
+    except ImportError:
+        log.warning("pymupdf4llm missing; falling back to pypdf")
+    except Exception as e:
+        log.warning(f"pymupdf4llm failed on {path.name}: {e}; falling back to pypdf")
+
+    try:
+        import pypdf
         reader = pypdf.PdfReader(str(path))
-        for i, page in enumerate(reader.pages, start=1):
+    except Exception as e:
+        log.warning(f"Could not open {path.name}: {e}")
+        return
+    for i, page in enumerate(reader.pages, 1):
+        try:
             text = (page.extract_text() or "").strip()
             if not text:
                 log.warning(f"{path.name} page {i}: no extractable text (scanned? needs OCR)")
+
+        except Exception as e:
+            log.warning(f"Could not read PDF {path.name} p{i}: {e}")
+            continue
+        if text:
             yield (path.name, i, text)
-    except ImportError:
-        log.warning("pypdf not installed. Skipping PDF. Run: pip install pypdf")
-    except Exception as e:
-        log.warning(f"Could not read PDF {path.name}: {e}")
 
 
 def load_documents() -> list[tuple[str, int, str]]:

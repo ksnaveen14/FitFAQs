@@ -1,5 +1,5 @@
 """
-chunk.py — Text chunking.
+chunking.py — Text chunking.
 
   Takes raw (filename, page, text) tuples and
   splits them into overlapping chunks using a sliding window.

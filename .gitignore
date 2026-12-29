@@ -5,6 +5,10 @@ build/
 dist/
 wheels/
 *.egg-info
-
+data/raw/*.pdf
+data/chunks/
+indexes/
+archive/
+.env
 # Virtual environments
 .venv
